@@ -17,13 +17,22 @@ public:
     RadioLink();
 
     void begin();
+    void update();
     bool packetAvailable() const;
     ReceivedRadioPacket receive();
     int16_t send(const char *data);
 
 private:
+    enum class RadioState {
+        LISTENING,
+        TRANSMITTING
+    };
+
     SX1262 radio;
+
     static volatile bool packetReady;
+    static volatile bool transmitComplete;
+    static volatile RadioState state;
 
     void startListening();
     static void onDio1();

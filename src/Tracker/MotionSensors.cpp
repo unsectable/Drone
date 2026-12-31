@@ -34,3 +34,10 @@ MotionReading MotionSensors::read() {
         magneticField.magnetic.x, magneticField.magnetic.y, magneticField.magnetic.z
     };
 }
+
+bool MotionSensors::isMagnetometerUpdated() {
+    return magnetometer.magneticFieldAvailable();
+}
+bool MotionSensors::isImuUpdated() {
+    return imu.accelerationAvailable() && imu.gyroscopeAvailable();
+}

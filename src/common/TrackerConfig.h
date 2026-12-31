@@ -30,7 +30,6 @@ constexpr uint32_t RESPONSE_WINDOW_MS = 550;
 constexpr uint32_t RESEND_RESPONSE_DELAY_MS = 30;
 
 constexpr uint8_t MAX_RESEND_ATTEMPTS = 5;
-constexpr uint16_t MAX_LATE_PACKETS = 20;
 
 constexpr uint32_t SILENCE_WARNING_INTERVAL_MS = 5000;
 }

@@ -15,6 +15,8 @@ class MotionSensors {
 public:
     void begin();
     MotionReading read();
+	bool isMagnetometerUpdated();
+	bool isImuUpdated();
 
 private:
     Adafruit_LSM6DS3TRC imu;

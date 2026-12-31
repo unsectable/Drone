@@ -1,6 +1,11 @@
 #include "Gnss.h"
 #include "Halt.h"
 
+GnssReceiver::GnssReceiver() //tells TinyGPSCustom to extract field 9, which is hAcc in the PUBX,00 sentence.
+    : horizontalAccuracy(gps, "PUBX", 9) {
+}
+
+
 void GnssReceiver::begin() {
     Serial1.setRxBufferSize(1024);
     Serial1.begin(BAUD_RATE, SERIAL_8N1, RX_PIN, TX_PIN);
@@ -17,6 +22,18 @@ void GnssReceiver::begin() {
 void GnssReceiver::update() {
     while (Serial1.available()) {
         gps.encode(Serial1.read());
+    }
+	// save new horizontal accuracy
+    if (horizontalAccuracy.isUpdated()) {
+        horizontalAccuracyMeters = atof(horizontalAccuracy.value());
+        horizontalAccuracyReceived = true;
+        lastAccuracyUpdate = millis();
+    }
+
+    // request horizontal accuracy every 0.4 s
+    if (millis() - lastAccuracyRequest >= 400) {
+        Serial1.print("$PUBX,00*33\r\n");
+        lastAccuracyRequest = millis();
     }
 }
 
@@ -49,7 +66,7 @@ void GnssReceiver::configureModule() {
         0xCA, 0x00, 0x91, 0x20, 0x00,
         0xC0, 0x00, 0x91, 0x20, 0x00,
         0xC5, 0x00, 0x91, 0x20, 0x00,
-        0xB1, 0x00, 0x91, 0x20, 0x00
+        0xB1, 0x00, 0x91, 0x20, 0x00,
     };
     message[2] = sizeof(message) - 4;  // excludes class, ID and length
 
@@ -128,4 +145,19 @@ double GnssReceiver::getCourse() {
 
 bool GnssReceiver::isSpeedUpdated() {
     return gps.speed.isUpdated();
+}
+
+
+// The documentation supports treating the MAX-M10S hAcc as a 1-sigma horizontal accuracy estimate, rather than a 95% accuracy radius. We can therefore convert it into the measurement variance needed by our Kalman filter.
+float GnssReceiver::getHorizontalAccuracy() const {
+    return horizontalAccuracyMeters;
+}
+
+bool GnssReceiver::hasHorizontalAccuracy() const {
+    return horizontalAccuracyReceived &&
+           millis() - lastAccuracyUpdate < MAX_AGE_MS;
+}
+
+bool GnssReceiver::isLocationUpdated() {
+    return gps.location.isUpdated();
 }

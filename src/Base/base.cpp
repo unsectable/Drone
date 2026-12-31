@@ -166,5 +166,6 @@ void setup() {
 
 
 void loop() {
+	radio.update();
     receivePackets();
 }

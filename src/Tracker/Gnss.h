@@ -5,6 +5,7 @@
 
 class GnssReceiver {
 public:
+	GnssReceiver();
     void begin();
     void update();
 
@@ -17,8 +18,12 @@ public:
     double getCourse();
 
     bool isSpeedUpdated();
+	bool isLocationUpdated();
 
     void formatTime(char *output, size_t outputSize);
+
+	float getHorizontalAccuracy() const;
+	bool hasHorizontalAccuracy() const;
 
 private:
     TinyGPSPlus gps;
@@ -30,4 +35,12 @@ private:
 
     void configureModule();
     bool waitForAcknowledgement();
+
+	TinyGPSCustom horizontalAccuracy;
+
+	float horizontalAccuracyMeters = 0.0f;
+	bool horizontalAccuracyReceived = false;
+
+	uint32_t lastAccuracyRequest = 0;
+	uint32_t lastAccuracyUpdate = 0;
 };

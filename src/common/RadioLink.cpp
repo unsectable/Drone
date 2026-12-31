@@ -2,6 +2,8 @@
 #include "Halt.h"
 
 volatile bool RadioLink::packetReady = false;
+volatile bool RadioLink::transmitComplete = false;
+volatile RadioLink::RadioState RadioLink::state = RadioLink::RadioState::LISTENING;
 
 // Every setup call must succeed, or the radio is not configured as we expect.
 static void require(int16_t status, const char *step) {
@@ -20,7 +22,11 @@ RadioLink::RadioLink()
 }
 
 void RadioLink::onDio1() {
-    packetReady = true;
+    if (state == RadioState::TRANSMITTING) {
+        transmitComplete = true;
+    } else {
+        packetReady = true;
+    }
 }
 
 void RadioLink::begin() {
@@ -47,9 +53,21 @@ void RadioLink::begin() {
     Serial.println("# [RADIO] Ready.");
 }
 
+void RadioLink::update() {
+    if (state == RadioState::TRANSMITTING && transmitComplete) {
+        transmitComplete = false;
+
+        require(radio.finishTransmit(), "radio finish transmit");
+
+        startListening();
+    }
+}
+
 void RadioLink::startListening() {
-    // DIO1 also fires when a transmission finishes, so discard that flag.
+    state = RadioState::LISTENING;
     packetReady = false;
+    transmitComplete = false;
+
     require(radio.startReceive(), "radio receive");
 }
 
@@ -76,7 +94,18 @@ ReceivedRadioPacket RadioLink::receive() {
 }
 
 int16_t RadioLink::send(const char *data) {
-    int16_t status = radio.transmit((const uint8_t *)data, strlen(data));
-    startListening();
+    if (state != RadioState::LISTENING || packetReady) {
+        return -1;
+    }
+
+    state = RadioState::TRANSMITTING;
+    transmitComplete = false;
+
+    int16_t status = radio.startTransmit((const uint8_t *)data, strlen(data));
+
+    if (status != RADIOLIB_ERR_NONE) {
+        startListening();
+    }
+
     return status;
 }

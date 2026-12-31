@@ -2,23 +2,31 @@
 #include <Arduino.h>
 #include <Wire.h>
 
+// Increase the Arduino loop task stack for INSLIB.
+SET_LOOP_TASK_STACK_SIZE(20 * 1024);
+
 // Set to 1 to also stream motion sensor and GNSS data over USB as CSV.
 #define LOG_MODE 0
 
 #include "RadioLink.h"
 #include "TrackerPacket.h"
 #include "Gnss.h"
-#if LOG_MODE
+#include "PositionTracking.h"
 #include "MotionSensors.h"
-#endif
+#include "Halt.h"
+
+
+
+PositionTracking positionTracking;
+MotionSensors sensors;
+RadioLink radio;
+GnssReceiver gnss;
 
 const char NODE_ID[] = "T1";
 const uint32_t TRANSMIT_INTERVAL_MS = 1000;
 const uint32_t BATTERY_INTERVAL_MS = 10000;
 const int BATTERY_PIN = D0;
 
-RadioLink radio;
-GnssReceiver gnss;
 
 // Sent packets, indexed by reference, for resend requests. "" means none yet.
 char history[TrackerConfig::REFERENCE_COUNT][TrackerConfig::PACKET_BUFFER_SIZE];
@@ -29,7 +37,6 @@ uint32_t lastBatteryCheck = 0;
 
 #if LOG_MODE
 const uint32_t SENSOR_INTERVAL_MS = 100;
-MotionSensors sensors;
 uint32_t lastSensorRead = 0;
 
 void printSensorLog() {
@@ -93,8 +100,16 @@ void sendPosition() {
     strcpy(packet.node, NODE_ID);
 
     packet.fix = gnss.hasFix();
-    packet.latitude = packet.fix ? gnss.getLatitude() : 0.0;
-    packet.longitude = packet.fix ? gnss.getLongitude() : 0.0;
+
+	if (packet.fix) {
+		packet.latitude = gnss.getLatitude();
+		packet.longitude = gnss.getLongitude();
+	} else if (positionTracking.getPosition(packet.latitude, packet.longitude)) {
+		Serial.println("[POSITION] Using estimated position");
+	} else {
+		packet.latitude = 0.0;
+		packet.longitude = 0.0;
+	}
 
     gnss.formatTime(packet.utcTime, sizeof(packet.utcTime));
 
@@ -164,14 +179,16 @@ void setup() {
         history[i][0] = '\0';
     }
 
-#if LOG_MODE
     Wire.begin(SDA, SCL);
     Wire.setClock(400000);
     sensors.begin();
-#endif
 
     gnss.begin();
     radio.begin();
+
+	if (!positionTracking.begin()) {
+		halt("position tracking initialization failed");		
+	}
 
 #if LOG_MODE
     Serial.println("t_us,ax,ay,az,gx,gy,gz,mx,my,mz,gnss_new,lat,lon,speed_mps,course_deg,utc");
@@ -185,8 +202,31 @@ void setup() {
 }
 
 void loop() {
+	radio.update();
     gnss.update();
     handleResendRequest();
+
+
+	if (gnss.hasFix()) {
+		if (gnss.isLocationUpdated() && gnss.hasHorizontalAccuracy()) {
+			positionTracking.setGnssPosition(
+				gnss.getLatitude(),
+				gnss.getLongitude(),
+				gnss.getHorizontalAccuracy()
+			);
+		}
+
+		if (gnss.isSpeedUpdated()) {
+			positionTracking.setGroundSpeed(gnss.getSpeed());
+		}
+	}
+
+	if (sensors.isImuUpdated()) {
+		bool newMagSample = sensors.isMagnetometerUpdated();
+		MotionReading reading = sensors.read();
+
+		positionTracking.update(reading, newMagSample);
+	}
 
     uint32_t now = millis();
 
@@ -194,7 +234,16 @@ void loop() {
     if (now - lastSensorRead >= SENSOR_INTERVAL_MS) {
         lastSensorRead = now;
         printSensorLog();
+
+		// gps accuracy
+		if (gnss.hasHorizontalAccuracy()) {
+			Serial.print("GPS accuracy: ");
+			Serial.print(gnss.getHorizontalAccuracy());
+			Serial.println(" m");
+		}
     }
+
+	
 #endif
 
     if (now - lastTransmit >= TRANSMIT_INTERVAL_MS) {
