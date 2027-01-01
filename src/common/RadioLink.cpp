@@ -51,11 +51,17 @@ void RadioLink::begin() {
 }
 
 void RadioLink::update() {
-    if (state == RadioState::TRANSMITTING && transmitComplete) {
-        transmitComplete = false;
+    if (state != RadioState::TRANSMITTING) {
+        return;
+    }
 
+    if (transmitComplete) {
         require(radio.finishTransmit(), "radio finish transmit");
-
+        startListening();
+    } else if (millis() - transmitStartMs >=
+               TrackerConfig::TRANSMIT_TIMEOUT_MS) {
+        Serial.println("# [RADIO] Transmit timeout.");
+        radio.finishTransmit();
         startListening();
     }
 }
@@ -97,6 +103,7 @@ int16_t RadioLink::send(const char *data) {
     state = RadioState::TRANSMITTING;
     transmitComplete = false;
 
+    transmitStartMs = millis();
     int16_t status = radio.startTransmit((const uint8_t *)data, strlen(data));
 
     if (status != RADIOLIB_ERR_NONE) {

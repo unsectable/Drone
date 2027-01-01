@@ -33,4 +33,6 @@ constexpr uint32_t RESEND_RESPONSE_DELAY_MS = 30;
 constexpr uint8_t MAX_RESEND_ATTEMPTS = 5;
 
 constexpr uint32_t SILENCE_WARNING_INTERVAL_MS = 5000;
+
+constexpr uint32_t TRANSMIT_TIMEOUT_MS = 2000;
 } // namespace TrackerConfig

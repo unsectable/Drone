@@ -32,6 +32,8 @@ class RadioLink {
     static volatile bool transmitComplete;
     static volatile RadioState state;
 
+	uint32_t transmitStartMs = 0;
+
     void startListening();
     static void onDio1();
 };
