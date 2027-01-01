@@ -104,7 +104,7 @@ void PositionTracking::setGnssPosition(double latitudeDeg, double longitudeDeg,
 
     if (!magneticModelSet) {
         ins_set_magnetic_model_from_position(&filter, gnssPosition.llh[0],
-                                             gnssPosition.llh[1], 2026.0f);
+                                             gnssPosition.llh[1], 2027.0f);
 
         magneticModelSet = true;
     }
