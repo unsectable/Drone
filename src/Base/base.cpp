@@ -1,9 +1,9 @@
 #include <Arduino.h>
 #include <queue>
 
+#include "RadioLink.h"
 #include "TrackerConfig.h"
 #include "TrackerPacket.h"
-#include "RadioLink.h"
 
 RadioLink radio;
 
@@ -14,10 +14,8 @@ uint16_t expectedReference = 0;
 
 uint8_t resendAttempts = 0;
 
-
 // Print a received packet with its radio information.
-void printPacket(const TrackerPacket &packet,
-                 float rssi, float snr) {
+void printPacket(const TrackerPacket &packet, float rssi, float snr) {
     Serial.print(packet.node);
     Serial.print(',');
     Serial.print(packet.fix);
@@ -35,7 +33,6 @@ void printPacket(const TrackerPacket &packet,
     Serial.println(snr);
 }
 
-
 // Process a valid packet.
 // Returns true if it belongs to the forward sequence.
 bool processPacket(const TrackerPacket &packet) {
@@ -49,8 +46,22 @@ bool processPacket(const TrackerPacket &packet) {
     }
 
     uint16_t distance =
-        (packet.reference + referenceCount - expectedReference)
-        % referenceCount;
+        (packet.reference + referenceCount - expectedReference) %
+        referenceCount;
+
+    bool requested =
+        !missingPackets.empty() && packet.reference == missingPackets.front();
+
+    // detect reboot
+    if (packet.reference < 5 && distance >= 10 && !requested) {
+        Serial.println("# Tracker restart detected.");
+
+        missingPackets = {};
+        resendAttempts = 0;
+        expectedReference = (packet.reference + 1) % referenceCount;
+
+        return false;
+    }
 
     if (distance < referenceCount / 2) {
         // This is a new packet.
@@ -70,8 +81,7 @@ bool processPacket(const TrackerPacket &packet) {
 
     // This is an old packet, possibly a retransmission.
     // Only remove it if it is the oldest missing reference.
-    if (!missingPackets.empty() &&
-        packet.reference == missingPackets.front()) {
+    if (!missingPackets.empty() && packet.reference == missingPackets.front()) {
 
         Serial.print("# Recovered reference: ");
         Serial.println(packet.reference);
@@ -82,7 +92,6 @@ bool processPacket(const TrackerPacket &packet) {
 
     return false;
 }
-
 
 // Request the oldest missing packet.
 void requestOldestMissing() {
@@ -113,14 +122,12 @@ void requestOldestMissing() {
 
         Serial.print("# Requested reference: ");
         Serial.println(missingPackets.front());
-    }
-    else {
+    } else {
         // Keep the reference and retry count unchanged.
         Serial.print("# Request transmission failed: ");
         Serial.println(status);
     }
 }
-
 
 // Receive and process all available packets.
 // Send at most one resend request after processing them.
@@ -128,7 +135,7 @@ void receivePackets() {
     bool newPacketReceived = false;
 
     while (radio.packetAvailable()) {
-        ReceivedRadioPacket received = radio.receive(); 
+        ReceivedRadioPacket received = radio.receive();
 
         if (received.status != RADIOLIB_ERR_NONE) {
             Serial.print("# Receive error: ");
@@ -155,7 +162,6 @@ void receivePackets() {
     }
 }
 
-
 void setup() {
     Serial.begin(115200);
 
@@ -164,8 +170,7 @@ void setup() {
     Serial.println("# Base station ready.");
 }
 
-
 void loop() {
-	radio.update();
+    radio.update();
     receivePackets();
 }

@@ -1,11 +1,12 @@
 #pragma once
 
-#include <Arduino.h>
 #include "TrackerConfig.h"
+#include <Arduino.h>
 
 // Sent over the radio as "node,fix,lat,lon,utc,reference".
 struct TrackerPacket {
-    char node[TrackerConfig::NODE_NAME_SIZE]; // if resized, update %11 in parse()
+    char node[TrackerConfig::NODE_NAME_SIZE]; // if resized, update %11 in
+                                              // parse()
     uint8_t fix;
     double latitude;
     double longitude;

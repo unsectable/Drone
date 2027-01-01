@@ -1,11 +1,12 @@
 #pragma once
 
+#include "TrackerConfig.h"
 #include <Arduino.h>
 #include <RadioLib.h>
-#include "TrackerConfig.h"
 
 struct ReceivedRadioPacket {
-    char data[TrackerConfig::PACKET_BUFFER_SIZE];  // only valid if status is RADIOLIB_ERR_NONE
+    char data[TrackerConfig::PACKET_BUFFER_SIZE]; // only valid if status is
+                                                  // RADIOLIB_ERR_NONE
     float rssi;
     float snr;
     int16_t status;
@@ -13,7 +14,7 @@ struct ReceivedRadioPacket {
 
 // The radio is always listening, except while send() is transmitting.
 class RadioLink {
-public:
+  public:
     RadioLink();
 
     void begin();
@@ -22,11 +23,8 @@ public:
     ReceivedRadioPacket receive();
     int16_t send(const char *data);
 
-private:
-    enum class RadioState {
-        LISTENING,
-        TRANSMITTING
-    };
+  private:
+    enum class RadioState { LISTENING, TRANSMITTING };
 
     SX1262 radio;
 

@@ -4,15 +4,15 @@
 #include <string.h>
 
 void TrackerPacket::format(char *output, size_t outputSize) const {
-    snprintf(output, outputSize, "%s,%u,%.6f,%.6f,%s,%u",
-             node, fix, latitude, longitude, utcTime, reference);
+    snprintf(output, outputSize, "%s,%u,%.6f,%.6f,%s,%u", node, fix, latitude,
+             longitude, utcTime, reference);
 }
 
 // Anyone on our frequency can send us bytes, so reject anything malformed.
 bool TrackerPacket::parse(const char *input, TrackerPacket &packet) {
     unsigned int fix;
     unsigned int reference;
-    int end;  // %n stores how many characters were consumed
+    int end; // %n stores how many characters were consumed
 
     // The text widths (11 and 27) leave room for each terminator.
     // The character lists keep commas and control characters out of the text.

@@ -27,12 +27,16 @@ MotionReading MotionSensors::read() {
     imu.getEvent(&acceleration, &rotation, &temperature);
     magnetometer.getEvent(&magneticField);
 
-    return {
-        (uint32_t)micros(),
-        acceleration.acceleration.x, acceleration.acceleration.y, acceleration.acceleration.z,
-        rotation.gyro.x, rotation.gyro.y, rotation.gyro.z,
-        magneticField.magnetic.x, magneticField.magnetic.y, magneticField.magnetic.z
-    };
+    return {(uint32_t)micros(),
+            acceleration.acceleration.x,
+            acceleration.acceleration.y,
+            acceleration.acceleration.z,
+            rotation.gyro.x,
+            rotation.gyro.y,
+            rotation.gyro.z,
+            magneticField.magnetic.x,
+            magneticField.magnetic.y,
+            magneticField.magnetic.z};
 }
 
 bool MotionSensors::isMagnetometerUpdated() {
